@@ -1,0 +1,347 @@
+---
+title: "Hierarchical clustering"
+author: "FNU Dimple"
+date: "2024-11-08"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, comment = NULL)
+```
+
+Data Importing and Cleaning:
+
+1.Loading the required libraries.
+
+```{r}
+library(tidyverse, warn.conflicts = FALSE)
+library(factoextra, warn.conflicts = FALSE)
+library(caret, warn.conflicts = FALSE)
+library(e1071, warn.conflicts = FALSE)
+library(cluster, warn.conflicts = FALSE)
+library(dplyr, warn.conflicts = FALSE)
+library(tinytex, warn.conflicts = FALSE)
+library(fpc, warn.conflicts = FALSE)
+```
+
+2.Importing and reading the dataset.
+
+```{r}
+library(readr)
+Wine_clustering_HC <- read.csv("~/Downloads/Wine-clustering-HC.csv")
+dim(Wine_clustering_HC)
+```
+# Question 1: Hierarchical Clustering Using AGNES and DIANA
+
+#### Q1-A) Use the wine dataset to perform hierarchical clustering using both AGNES and DIANA. Plot dendrograms for both AGNES and DIANA methods.
+
+**Data Preprocessing:** Exclude the categorical variables and normalize the data with scale().
+
+Exclude the categorical variables. Remove categorical variables by selecting only columns 1 to 13.
+
+```{r}
+set.seed(123)
+wine <- Wine_clustering_HC[, c(1:13)]
+head(wine)
+dim(wine)
+```
+All the categorical variables have been dropped
+
+### Normalizing the data by using the scale function.
+
+```{r}
+wine_norm <- scale(wine)
+head(wine_norm)
+```
+
+Use only the numerical variables. Justify the various choices made in conducting the cluster analysis, such as weights for different variables, the specific clustering algorithm used, the number of clusters formed, and so on.
+
+# Hierarchical Clustering Using AGNES and DIANA
+
+Hierarchical Clustering establishes a hierarchy of clusters in a dataset, beginning with each data point as an individual cluster. It progressively merges the nearest clusters until a specified criterion is met. The result of hierarchical clustering is a tree-like structure, called a Dendrogram.
+
+Hierarchical clustering is divided into two types:
+(a) Agglomerative Clustering: It is a bottom-up approach 
+(b) Divisive Clustering: It is a top-down approach
+
+We will further plot the clusters using both Agglomerative clustering (Agnes) and Divisive Clustering (Diana) and then decide which one is better to apply for the given data.
+
+**Agnes Clustering**
+
+Single Linkage (method = “single”): Finds the closest points between clusters (minimum distance).
+
+Complete Linkage (method = “complete”): Uses the maximum distance between points in clusters.
+
+Ward’s Method (method = “ward”): Minimizes the variance within each cluster.
+
+Average Linkage (method = “average”): Considers the average distance between points in clusters.
+
+```{r}
+agnes_complete <- agnes(wine_norm, method = "complete")
+print(agnes_complete$ac)
+agnes_ward <- agnes(wine_norm, method = "ward")
+print(agnes_ward$ac)
+agnes_single <- agnes(wine_norm, method = "single")
+print(agnes_single$ac)
+agnes_average <- agnes(wine_norm, method = "average")
+print(agnes_average$ac)
+```
+Notice here that using the "ward" and "complete" linkage provides the strongest clustering structure. This coefficient reflects the structure quality in hierarchical clustering: a higher value implies clearer or more meaningful cluster separation, making it a good indicator for selecting the clustering method. Since Ward Linkage yields the highest agglomerative coefficient (0.9419172), it indicates that clusters formed using Ward Linkage have the greatest level of dissimilarity, suggesting a more distinct separation between clusters.
+
+Now, We first need to decide the number of clusters to be formed that means we basically need to decide the ‘k’ value. The most commonly used method to determine the value of k are elbow method and Silhouette method.
+
+Elbow Method : This is one of the method to find an optimal value of k.
+
+Step - 1: The first step that we need to do before getting into the actual clustering is to decide the number of clusters to be formed that means we basically need to decide the ‘k’ value. We here are using the two most commonly used methods i.e., the elbow method and the silhouette method to decide the optimum value of k.
+
+**Finding the value of “K” by using the elbow and silhouette method.**
+
+```{r}
+set.seed(123)
+elbow_plot <- fviz_nbclust(wine_norm, kmeans, method = "wss") +
+  labs(subtitle = "Elbow Method")
+
+# Determine the elbow point (replace 3 with your determined k value)
+elbow_k <- 3
+
+# Add a vertical line at the elbow point
+elbow_plot + geom_vline(xintercept = elbow_k, linetype = "dashed", color = "red") +
+  annotate("text", x = elbow_k, y = 100, label = paste("k =", elbow_k), vjust = -1)  # Adjust y as needed
+```
+
+The goal here is to find the optimal k, As k increases, the WCSS decreases initially i.e upto 3. Post k = 3, where increasing k yields diminishing returns in terms of reducing WCSS. This point which is also called as “elbow point” indicates a good trade-off between the number of clusters and the variance explained, suggesting an optimal k, which is 3 in our case.
+
+
+Find the optimal k using Silhouette method
+
+```{r}
+fviz_nbclust(wine_norm, kmeans, method="silhouette")
+```
+
+In the elbow method, we pick the K-value where the elbow actually gets created and then we call it an elbow point. Beyond the elbow point, the increasing value of ‘K’ does not lead to a significant reduction in WSS. In the graph, although we cannot find a clear elbow point we can still observe that the values of k after 3 on x-axis are reducing in linear fashion. So, we can consider the value of k as ‘3’.
+To confirm the value of k we are also going to use another method called the silhouette method. It is a measure of similarity of the objects within its own cluster. So, we here tend to consider the value of k that shows the highest average silhouette width as higher the value the better is the separation between groups, which in this case is also 3. Therefore, after using both the methods we can conclude that k=3.
+(Note: This value can be changed if does not provide a better insight.)
+
+K-Means is a clustering technique which is stochastic in nature whose objective is to group similar data points together by identifying k number of centroids, and then allocate every data point to the nearest cluster, while keeping the centroids as small as possible.
+
+Conclusion : Both Elbow method and silhouette method determined the optimal value of k is 3.
+
+**Now, we can plot dendogram of agnes based on ward method as it had the highest coefficient.**
+
+AGNES clustering with ward methods
+
+```{r}
+# Ward linkage
+pltree(agnes_ward, cex = 0.6, hang = -1, main = "Dendrogram of agnes")
+rect.hclust(agnes_ward, k = 3, border = 1:3)
+```
+
+**Diana clustering**
+
+```{r}
+diana_ward <- diana(wine_norm)
+diana_ward$dc
+```
+
+Divisive clustering we can plot dendogram of Diana based on ward method as it had the highest coefficient.
+
+```{r}
+pltree(diana_ward, cex = 0.6, hang = -1, main = "Dendrogram of Diana")
+rect.hclust(diana_ward, k = 3, border = 1:3)
+```
+
+In Hierarchical Clustering, we first calculate agglomerative coefficients using different methods, and in this case, the method that gives the highest value is 'Ward linkage.' Choosing k=3 provides a meaningful cluster division because the clusters are separated based on similar heights, ensuring minimal distances between them and enhancing the overall similarity within each cluster.
+
+Similarly, Divisive Clustering may also identify outliers, and since outliers are not relevant to this dataset, Divisive Clustering would not be the most suitable choice for clustering this data.
+
+**Q1(B) Compare the agglomerative coefficient (AC) of AGNES with the divisive coefficient (DC) of DIANA. Which method provides a more cohesive clustering structure based on the coefficients?**
+
+Agglomerative coefficient (AC) of AGNES
+
+```{r}
+agnes_ward$ac
+```
+
+Divisive coefficient for diana
+
+```{r}
+diana_ward$dc
+```
+
+Ward’s Method: 0.9419 (Highest AC value)
+
+AGNES with Ward linkage provides the most cohesive clustering structure. The Agglomerative Coefficient (AC) for this method is 0.9419, which is the highest among all the methods tested. This indicates that AGNES with Ward linkage creates clusters that are tightly grouped with minimal variance within each cluster, making it the most effective at organizing the wine samples into distinct, well-defined groups. The AC values suggest that Ward’s method provides the most cohesive clustering for this dataset, with Complete linkage as the second best, which also performs well but is slightly less cohesive.
+
+In contrast, the Divisive Coefficient (DC) for DIANA is 0.8000, which is lower than both AGNES methods, suggesting that the divisive approach of DIANA results in less cohesive clusters. This indicates that DIANA, being a top-down method, may not group similar samples as effectively as the bottom-up approach of AGNES, particularly with Ward linkage. This suggests that, for this dataset, AGNES with Ward’s method provides a more distinct and robust clustering structure than DIANA.
+
+Conclusion: The comparison shows that AGNES with Ward’s method (AC = 0.9419) outperforms DIANA (DC = 0.8000) in terms of clustering cohesion for this specific dataset. Although Complete linkage in AGNES (AC = 0.8159) slightly exceeds DIANA’s DC, supporting the preference for AGNES over DIANA.
+
+# Question 2: Visualize Categorical Variables
+
+**(Q2-a) For each of the categorical variables, namely, Alcohol_Level, Ash_Content, Color_Intensity_Group, calculate the median of the corresponding numeric variable (Alcohol, Ash, Color_Intensity)
+
+```{r}
+library(dplyr)
+```
+
+***Median Alcohol by Alcohol_Level***
+
+```{r}
+set.seed(123)
+Variables_Numeric <- scale(Wine_clustering_HC %>% select(Alcohol, Ash, Color_Intensity))
+kmeans_result <- kmeans(Variables_Numeric, centers = 3)
+
+kmeans_result$size
+```
+
+```{r}
+# Add cluster assignments to the original data
+Wine_Clustering_Updated <- Wine_clustering_HC %>% mutate(Cluster = kmeans_result$cluster)
+
+# Select categorical columns and the cluster assignment
+Cluster_Pattern <- Wine_Clustering_Updated %>% select(Alcohol_Level, Ash_Content, Color_Intensity_Group, Cluster)
+
+
+#Calculate median Alcohol by Cluster and Alcohol_Level
+Median_Alcohol_By_Cluster <- Wine_Clustering_Updated %>%
+  group_by(Cluster, Alcohol_Level) %>%
+  summarise(Median_Alcohol = median(Alcohol,  na.rm = TRUE), .groups = "drop")
+
+
+#Calculate median Ash by Cluster and Ash_Content
+Median_Ash_By_Cluster <- Wine_Clustering_Updated %>%
+  group_by(Cluster, Ash_Content) %>%
+  summarise(Median_Ash = median(Ash,  na.rm = TRUE), .groups = "drop")
+
+
+#Calculate median Color Intensity by Cluster and Color_Intensity_Group
+Median_Color_Intensity_By_Cluster <- Wine_Clustering_Updated %>%
+  group_by(Cluster, Color_Intensity_Group) %>%
+  summarise(Median_Color_Intensity = median(Color_Intensity,  na.rm = TRUE), .groups = "drop")
+
+
+Median_Alcohol_By_Cluster
+Median_Ash_By_Cluster
+Median_Color_Intensity_By_Cluster
+```
+
+The wines with High alcohol levels (around 13.86%) tend to be strong and full-bodied, adding richness to their flavor. Wines with Medium alcohol levels (about 13.05%) offer a balanced taste, ideal for those who prefer moderate flavors. Meanwhile, Low alcohol wines (around 12.08%) are lighter and often appeal to those who enjoy more delicate flavors. By using k-means clustering, we can group wines with similar alcohol content and chemical characteristics, making it easier for producers and sellers to recommend wines based on these taste profiles. This way, consumers can choose wines from clusters that match their preferences, whether they favor stronger or lighter wines.
+
+The wines with High ash content (around 2.695) are generally richer in mineral content, potentially adding complexity to their taste. Wines with Moderate ash content (around 2.400) provide a balanced mineral profile, making them suitable for those who prefer a middle-ground flavor. Low ash content wines (approximately 2.170) have a lighter mineral influence, often resulting in a more delicate taste. By using k-means clustering, we can group wines based on their ash content and related chemical characteristics, helping producers and sellers recommend wines by mineral profile. This way, consumers can choose wines that align with their taste preferences, whether they seek more complexity or a lighter taste.
+
+The wines with Dark color intensity (around 7.650) typically have a deeper color, often associated with a richer, more robust flavor profile. Wines with Moderate color intensity (around 5.045) offer a balanced appearance, appealing to those who prefer an intermediate flavor strength. Light color intensity wines (approximately 2.900) are usually lighter in body and flavor, making them suitable for those who enjoy more delicate and subtle tastes. By using k-means clustering, we can categorize wines by color intensity and related qualities, helping producers and sellers recommend wines based on visual appeal and taste characteristics. This approach enables consumers to select wines from clusters that match their preferences, whether they prefer bold or lighter wines.
+
+**Q2-B) Create bar plots to visualize these median values across different levels of the categorical variables. Use ggplot2 to plot these visualizations with appropriate labels and titles.**
+
+```{r}
+library(ggplot2)
+```
+
+***Plot for Alcohol_Level***
+
+```{r}
+ggplot(Median_Alcohol_By_Cluster, aes(x = factor(Cluster), y = Median_Alcohol, fill = Alcohol_Level)) +
+  geom_bar(stat = "identity", position = "stack") +
+  labs(x = "Cluster", y = "Median Alcohol", title = "Median Alcohol Levels Across Clusters") +
+  theme_minimal()
+```
+***Plot for Ash_Content***
+
+```{r}
+ggplot(Median_Ash_By_Cluster, aes(x = factor(Cluster), y = Median_Ash, fill = Ash_Content)) +
+  geom_bar(stat = "identity", position = "stack") +
+  labs(x = "Cluster", y = "Median Ash", title = "Median Ash Content Across Clusters") +
+  theme_minimal()
+
+```
+***Color_Intensity_Group***
+
+```{r}
+ ggplot(Median_Color_Intensity_By_Cluster, aes(x = factor(Cluster), y = Median_Color_Intensity, fill = Color_Intensity_Group)) +
+    geom_bar(stat = "identity", position = "stack") +
+    labs(x = "Cluster", y = "Median Color Intensity", title = "Median Color Intensity Group Across Clusters") +
+    theme_minimal()
+```
+
+### Q2-C) Interpret the bar plots: What do the median values suggest about the distribution of the numeric variables across the different categories? What insights can you derive regarding the characteristics of the wines?
+
+we found the optimal value of k (number of clusters) using silhouette and elbow method and then used k-means to define those clusters for this dataset. - Cluster 1 : 76 records - Cluster 2 : 60 records - Cluster 3 : 42 records
+
+# Alcohol Level:
+
+Wines with high alcohol content (around 13.88%) are bold and full-bodied, offering rich, intense flavors. These wines are great for people who enjoy stronger tastes. Medium alcohol wines (around 13.17%) have a balanced flavor, making them ideal for those who like a smooth, well-rounded taste. Low alcohol wines (around 12.30%) are lighter and more delicate, perfect for those who prefer subtle and easy-drinking wines. By grouping wines into clusters based on alcohol content, producers and sellers can better recommend wines based on what customers enjoy, whether they want something strong, balanced, or light.
+
+# Ash Content: 
+
+The bar plot for Median Ash by Ash_Content shows how the mineral content in wine, represented by ash levels, varies across different categories. Ash content in wine is influenced by the minerals in the soil where the grapes are grown. Cluster 1 is the only group that includes wines with high, moderate, and low ash content, meaning it has wines with more variation in mineral levels. Cluster 2 does not have wines with high ash content, and Cluster 3 lacks wines with low ash content. This suggests that Cluster 1 has wines with more diversity in mineral content, while Clusters 2 and 3 are more consistent. Clusters 1 and 3 show higher median ash values for wines with high ash content, which may indicate that these clusters are linked to wines with richer mineral levels, possibly due to specific regions or production methods that affect the soil and grape characteristics. The concept behind this is that the differences in ash content reflect variations in soil types, climate, and grape varieties, all of which influence the mineral content of the wine. This helps identify wines with different mineral profiles, which can be important for understanding the wine's flavor and origin
+
+# Color Intensity:
+
+ Median Color Intensity by Color_Intensity_Group shows how the depth of color in wine changes across different levels of color intensity (Light, Moderate, Dark). The color intensity of wine can give us clues about its age, grape variety, and how it was made. Wines with higher color intensity often have more contact with grape skins during fermentation, which can lead to richer colors and more intense flavors.
+
+We can see that Clusters 1 and 3 include wines with all three color intensity levels (Light, Moderate, Dark), while Cluster 2 only contains Light and Moderate intensity wines, with a generally lower median color intensity. This suggests that Cluster 2 has wines with lighter colors, which might mean they are lighter in body or had less skin contact during production.
+
+Cluster 1, on the other hand, has the highest median color intensity across all levels, meaning the wines in this group likely have a richer color and possibly bolder flavors.
+
+Conclusion: Cluster 1, labeled as "Rich Wines," contains wines with higher alcohol, more minerals, and a deeper color, making them fuller-bodied and more intense in flavor. These wines are typically bolder and have a more complex profile. Cluster 2, or "Balanced Wines," includes wines with moderate alcohol and lighter mineral content, offering a well-rounded, smooth taste that is easy to drink and appeals to those who enjoy a more balanced profile. Similarly, Cluster 3, referred to as "Light Wines," also features wines with moderate alcohol and lighter mineral content. However, these wines tend to be lighter in both color and body, offering a more delicate and subtle drinking experience compared to the other clusters.
+
+# Question 3: Determine Appropriate Clustering Technique
+
+#### Q3-A) Considering the results from AGNES and DIANA, which hierarchical clustering technique is more appropriate for analyzing the wine dataset?
+
+AGNES with Ward’s method achieved a high agglomerative coefficient (AC) of 0.9419, showing a strong clustering structure. The dendrogram produced by AGNES with Ward’s method clearly shows separate clusters, with around 3-4 well-defined groups. This suggests that AGNES, especially with Ward’s method, is effective in finding distinct wine clusters. After comparing the results from AGNES and DIANA, we found that AGNES is more appropriate for analyzing our wine dataset. AGNES works by starting with each wine as its own cluster and gradually merging the closest clusters. This bottom-up approach helped us create clearer and more cohesive clusters, which were easy to interpret. The dendrogram from AGNES showed distinct groups, which helped us identify patterns in the wines, like clusters with higher alcohol content or different phenolic profiles. AGNES is also more flexible, allowing us to explore different numbers of clusters, making it easier to find the best way to group the wines.
+
+The concept behind AGNES is that it’s efficient, especially when dealing with large datasets, which is a key advantage for us. It’s also good for datasets like ours, where the clusters are similar in size and shape. AGNES gave us a more detailed and clear separation between clusters, making it easier to understand the relationships between the wines based on their characteristics.
+
+On the other hand, DIANA produced a divisive coefficient (DC) of 0.8000, which is lower than AGNES’s AC. The clusters in DIANA’s dendrogram were not as clearly separated, making it harder to identify distinct groups. This indicates that DIANA is less effective for this dataset, as it does not create as clear boundaries between clusters. DIANA, a top-down method, didn’t perform as well in our case. DIANA starts with all wines in one large cluster and divides them into smaller groups. While this can work well when clusters are very distinct, it wasn’t as effective with our dataset, which has some overlapping characteristics. DIANA also took more computational time, making it less efficient, especially with large datasets.
+
+The clusters from AGNES show meaningful patterns. The 3-4 groups identified likely correspond to different wine types or quality levels. Both AGNES and DIANA show a hierarchical structure, grouping similar wines together based on shared traits like grape type, production process, or region. Some wines appear as outliers in the dendrogram, indicating unique characteristics that set them apart.
+
+In conclusion, AGNES was the better choice for analyzing our wine dataset because it provided clearer, more meaningful clusters and was easier to work with for exploring different groupings. It allowed us to better understand the wine data and identify key patterns in the clusters, making it the more appropriate method for this analysis.
+
+
+**Comparison of AGNES and DIANA: Number of Clusters Formed and Quality of Separation**
+
+AGNES is a bottom-up method where each data point starts as its own cluster, and clusters are gradually merged based on how similar they are. This approach works well for complex datasets with various types of data because it can form clusters of different sizes and shapes. The number of clusters can be adjusted by cutting the dendrogram at the right level, offering flexibility in the analysis.
+
+DIANA is a top-down method that starts with one large cluster and splits it into smaller clusters. This method works best when the data has clearly separated clusters, but it can be less effective if there are overlapping groups. DIANA usually creates fewer clusters, and the separation between them might not be as clear when the data has noise or overlapping points.
+
+Overall Evaluation: AGNES is better for the wine dataset because it creates clearer and more flexible clusters, making it easier to identify patterns based on features like alcohol content and phenolic profiles. In contrast, DIANA struggles with overlapping data and produces less distinct clusters, making it less suitable for this type of analysis.
+
+**Discuss any meaningful patterns or insights observed in the clusters.**
+
+Clusters Based on Alcohol Content: A noticeable pattern is that wines with higher alcohol content tend to form their own groups. These wines usually have a stronger flavor, which makes them stand out. This shows that alcohol content is an important factor in differentiating wines and could be a key consideration for consumers or winemakers when selecting wines for different occasions.
+
+Phenolic Profiles: Another important pattern is that wines with similar phenolic content, which affects bitterness, astringency, and color, tend to group together. This suggests that wines with similar phenolic compounds often taste alike, and phenolic content can be used to cluster wines based on flavor.
+
+Cluster Size and Composition: The clusters also show how different types of wines, such as reds and whites, are spread across the dataset. For instance, red wines may form a separate group due to factors like higher tannin levels, while white wines may cluster together because they have lower tannin content and lighter characteristics.
+
+Outliers and Variability: Some wines with unique characteristics or extreme values (such as high alcohol content or acidity) are identified as outliers. These outliers can offer insights into special wine varieties or experimental wines that are quite different from the rest of the dataset.
+
+#### Q3-B) Would another clustering approach, such as K-Means or DBSCAN, be more suitable for this dataset? Explain your reasoning based on the dataset properties and clustering results.
+
+Comparing K-Means and DBSCAN for clustering the wine dataset, K-Means is more suitable due to its ability to create clear, meaningful clusters. By applying the elbow method and silhouette analysis, we found that K=3 is the optimal number of clusters, which separates wines based on important features like alcohol content, color intensity, and ash content. The K-Means algorithm effectively groups wines into three clusters, each with distinct characteristics and varying degrees of similarity. The within-cluster sum of squares values show a good balance of homogeneity within each cluster.
+
+# K-Means Clustering:
+
+By using both the elbow method and the silhouette score, the optimal number of clusters (k) was determined to be 3. K-Means with k=3 produced well-separated and meaningful clusters that align with the natural grouping of wine characteristics. K-Means is known to work well for data that forms spherical and similarly-sized clusters, which fits this wine dataset. The clarity of cluster separation in the visualization supports this.
+
+# DBSCAN Clustering
+
+With parameters, (eps=3.2, minPts=3), DBSCAN produced clusters that were highly imbalanced, with one large cluster covering 95.5% of data points and a small cluster identified as noise. DBSCAN is a density-based clustering algorithm that groups together points that are closely packed together, while filtering out noise points that lie in low-density regions. It determines the density of an area based on two parameters i.e., Epsilon which is a measure of radius around a data points and the Minimum Points specify The minimum number of data points required to be within the radius of a given point.
+The DBSCAN clustering method requires a specific density of points within a defined radius (epsilon) to form meaningful clusters. In the given dataset, which contains 178 records and 13 variables, it is challenging to achieve the necessary density for clear clusters. The similarity between data points might be too spread out, making it difficult for DBSCAN to detect well-defined clusters. Moreover, DBSCAN identifies points within the radius as part of a cluster, and points outside this radius as noise or boundary points. Since the dataset doesn't have obvious outliers or boundaries, DBSCAN struggles to form useful clusters. Therefore, it can be concluded that DBSCAN is not the ideal clustering method for this dataset.
+DBSCAN, a density-based clustering method, struggles with this dataset due to the lack of obvious outliers or densely packed groups. The spread-out nature of the data makes it difficult for DBSCAN to form meaningful clusters, and it fails to detect clear separations. 
+
+Comparing K-Means and DBSCAN for clustering the wine dataset, K-Means is more suitable due to its ability to create clear, meaningful clusters. By applying the elbow method and silhouette analysis, we found that K=3 is the optimal number of clusters, which separates wines based on important features like alcohol content, color intensity, and ash content. The K-Means algorithm effectively groups wines into three clusters, each with distinct characteristics and varying degrees of similarity. The within-cluster sum of squares values show a good balance of homogeneity within each cluster.
+
+**Conclusion**
+
+Three clustering methods to analyze the wine dataset, and the most suitable one for this analysis is the K-Means algorithm. K-Means works well because it effectively groups wines with similar characteristics into clear, well-defined clusters. It is ideal for datasets without outliers, as it focuses on creating distinct clusters based on the chemical properties of the wines, such as alcohol content, mineral levels, and color intensity.
+
+On the other hand, DBSCAN (Density-Based Spatial Clustering of Applications with Noise) is better for identifying outliers, but it doesn’t work as well with this dataset. DBSCAN can struggle with small datasets, as it tends to categorize boundary points and noise separately, making it less effective for identifying meaningful clusters in cases where the data does not have clear outliers.
+
+We also compared Hierarchical Clustering, specifically AGNES with Ward’s method, which achieved the highest agglomerative coefficient (AC) of 0.9419. This suggests that AGNES with Ward’s method formed strong, well-separated clusters. While other linkage methods in AGNES (like single, complete, and average) performed worse, Ward’s method was the most successful in identifying meaningful groupings. On the other hand, DIANA (Divisive Analysis Clustering) had a divisive coefficient (DC) of 0.8, which was lower, making it less effective at creating distinct clusters compared to AGNES with Ward’s method.
+
+In summary, K-Means and AGNES with Ward’s method both provide valuable insights into the wine dataset. K-Means is excellent for finding clear, well-separated clusters, while AGNES with Ward’s method helps reveal the hierarchical relationships between these clusters. Together, these two methods offer a comprehensive understanding of the dataset, highlighting both distinct groupings and the structure within the data.
+
+The concept behind these clustering methods is that they each approach the problem of grouping data differently: K-Means focuses on partitioning the data into distinct, non-overlapping clusters, while hierarchical methods like AGNES and DIANA provide a tree-like structure that shows how clusters relate to each other at different levels of granularity. DBSCAN, on the other hand, focuses on density and can find clusters with irregular shapes but struggles with small datasets and does not provide as clear cluster separation.

@@ -1,0 +1,62 @@
+---
+title: "Assignment-2"
+author: "Dimple"
+date: "2024-09-13"
+output: html_document
+---
+# Install packages caret
+```{r}
+#install.packages("caret")
+#completed
+```
+
+```{r}
+# load the library Caret and ISLR packages
+library(caret)
+library(ISLR)
+```
+
+
+```{r}
+# Load the carseats dataset
+data("Carseats")
+# view first few rows of the dataset
+head(Carseats)
+dim(Carseats)
+summary(Carseats)
+```
+```{r}
+# set a random seed for Reproducibility
+set.seed(123)
+
+# Randomly select 200 rows for the training set
+trainIndex <- sample(1:nrow(Carseats), 200)
+
+# Create the data into the training set
+trainData <- Carseats[trainIndex, ]
+
+#Get the remaining rows for validation and testing
+remainingData <- Carseats[-trainIndex, ]
+
+# Randomly select 100 rows for the validation set
+validIndex <- sample(1:nrow(remainingData),100)
+
+# Create the data into the validation set
+validData <- remainingData[validIndex, ]
+
+# The remaining rows (after validation) will be the testing set
+testData <- remainingData[-validIndex, ]
+
+```
+
+```{r}
+# check the size of the training, validation, and test sets
+nrow(trainData) ## should be 200 rows
+nrow(validData) ## should be 100 rows
+nrow(testData)  ##should be 100 rows
+```
+# In this assignment, split the Carseats dataset into training (200 rows), validation (100 rows), and test (100 rows) sets.
+# The training set is for model training, the validation set for tuning, and the test set for final evaluation.
+# We used the 'caret' package, ensured no duplication, and set a random seed for reproducibility.
+
+

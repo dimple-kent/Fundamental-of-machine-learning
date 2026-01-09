@@ -1,0 +1,376 @@
+---
+title: "Assignmen-5"
+author: "FNU Dimple"
+date: "2024-10-22"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(warning = FALSE, message = FALSE)
+```
+
+# Dataset Overview: Wine Chemical Analysis
+
+This dataset is adapted from the Wine Data Set originally available on the UCI Machine Learning
+Repository. It has been modified for unsupervised learning by omitting the information regarding
+the specific types of wine. The dataset contains results from a chemical analysis of wines produced
+in a specific region of Italy, derived from three different cultivars. Each record represents a unique
+wine sample, analyzed for 13 distinct chemical constituents that contribute to the wine's
+characteristics and quality.
+
+Firtsly, load all necessary packages
+
+```{r}
+library(tidyverse)  # Data manipulation and visualization
+library(factoextra) # Clustering visualization
+library(caret) # Data preprocessing
+library(e1071) # Additional machine learning tools
+library(cluster) # Clustering algorithms
+library(dplyr)
+library(tinytex) # Report generation (if needed)
+library("dbscan") # Density-based clustering (DBSCAN)
+library('fpc') # Clustering and cluster validation
+library(ISLR)
+library(readr)
+library(knitr)
+library(kableExtra)
+```
+
+# Load the wine dataset
+
+```{r}
+wine_clustering <- read_csv("~/Desktop/wine-clustering.csv")
+```
+
+```{r}
+# head
+head(wine_clustering)
+# Dimension
+dim(wine_clustering) # (178 samples, 13 features)
+# Summary
+summary(wine_clustering)
+```
+
+# K-Means Clustering
+
+***Q1-A) Explain how normalization and the number of clusters (k) can affect the clustering outcome?***
+
+#### Normalization
+
+**Normalization** significantly affects clustering outcomes by ensuring that each feature in the dataset contributes equally to the clustering process. Without normalization, features with larger ranges could dominate distance calculations, biasing the formation of clusters and leading to misleading results.
+
+***Balances features influence***
+
+Normalization balances feature influence by scaling all attributes to a comparable range, preventing high-range features from dominating the clustering process. This ensures each feature contributes equally, leading to more accurate clusters.
+
+***Enhances Cluster Accuracy*** 
+
+By normalizing the data, clustering algorithms can more accurately capture the true structure of the dataset.
+
+***Improves Interpretability***
+
+Normalized clusters are clearer and more interpretable, as they reflect true similarities across features without bias. This improves insights for tasks like targeted marketing and customer segmentation.
+
+***Increases Consistency Across Algorithms***
+
+Normalized data brings consistency to clustering outcomes across algorithms by providing a standard scale, making it easier to compare results and fine-tune model parameters effectively.
+
+#### Cluster
+
+**The number of clusters** significantly impacts clustering outcomes by affecting the level of detail (granularity) and accuracy in the grouped data. 
+
+***Over- or Under-Segmentation*** 
+
+Too few clusters can lead to overly broad groups, hiding important patterns by lumping diverse data points together. Conversely, too many clusters may over-segment, creating groups that capture noise or minor variations rather than meaningful patterns.
+
+**Cluster Interpretability**
+
+With an optimal number of clusters, each group is distinct and interpretable, reflecting real similarities within each cluster. Too many clusters can make it harder to interpret or use results effectively.
+
+**Impact on Model Performance**
+
+The number of clusters affects the model’s performance, especially with algorithms like K-means. Choosing the right number improves efficiency and provides more useful insights, while an incorrect choice can lead to less meaningful or accurate clusters.
+
+# Normalize the dataset
+
+Scale using range with the caret package
+```{r}
+set.seed(133)
+wines_1<- preProcess(wine_clustering, method = c("center", "scale"))
+wines<- predict(wines_1, newdata =wine_clustering) # each feature to have a mean of 0 and a standard deviation of 1
+distance <-get_dist(wines)
+fviz_dist(distance)
+
+```
+
+fviz_dist to show the ditance between the observations.
+Here is a visual representation of the normalized distance between observations.
+The distance values in the plot indicate the similarity between observations in the dataset. A distance of 0 signifies that two observations are identical or nearly identical based on the analyzed features, reflecting no difference after standardization. Distances of 3, 6, and 9 represent increasing dissimilarity; a distance of 3 suggests that the observations are somewhat similar, while 6 indicates a greater difference, and 9 signifies that the observations are relatively far apart in the feature space.
+# Finding the value of "k" by using "wss" and "silhouette"
+
+Let us use an "elbow chart" to determine k
+```{r}
+# Elbow method to find optimal k
+fviz_nbclust(wines, kmeans, method = "wss")
+```
+
+The chart shows that the elbow point 3 provides the best value for k. That 3 clusters is probably the best choice because the line bends sharply at that point, forming an "elbow." This bend means that with 3 clusters, we capture the main groups in the data without adding unnecessary complexity.
+
+As we add more than 3 clusters, the WSS (Within-Cluster Sum of Squares) keeps decreasing, but only by a small amount. So, adding more clusters after 3 doesn’t improve the grouping much. In simple terms, 3 clusters strike a good balance, giving clear, meaningful groups without making things too complicated.
+
+```{r}
+# Silhouette method to find optimal k
+fviz_nbclust(wines, kmeans, method = "silhouette")
+```
+
+Again, we see that 3 is the ideal number of clusters."I am using the silhouette method to check if the k value of 3, which I identified from the elbow method, is indeed the best choice."
+
+
+***Apply k-means clustering***
+
+```{r}
+set.seed(123)
+k3<- kmeans(wines, centers = 3, nstart = 25)  # centers 3 based on optimal k
+```
+Visualize cluster:
+```{r}
+fviz_cluster(k3, data = wines)
+```
+
+It is now easy to see that Cluster 1 represents wines with higher than average Dim 1 (positive values), but lower than average Dim 2 (Negative values). Cluster 2 represents lower than average Dim 1 and dim 2 (negative values for the centroids). Similarly, cluster 3 represents wines with lower than average Dim 1 (negative values), but higher than average Dim 2 (positive values).
+
+```{r}
+k3$centers
+```
+
+**Alcohol:**
+Cluster 1 has a small positive value (0.16), indicating a slight increase above the mean Alcohol level. Cluster 2 has the highest value (0.83), meaning it likely includes observations with higher Alcohol content. Cluster 3 has a strong negative value (-0.92), indicating that this group tends to have lower Alcohol levels compared to the others.
+
+**Malic_Acid:**
+Cluster 1 has the highest Malic Acid level (0.87), so wines in this cluster might be more acidic. Cluster 2 has a slight decrease (-0.30), meaning lower Malic Acid on average than Cluster 1. Cluster 3 also has a negative value (-0.39), suggesting that Cluster 3 wines may be less acidic than Cluster 1.
+
+**Ash:**
+Cluster 1 is slightly above average for Ash content (0.19). Cluster 2 is higher than the others (0.36), which suggests Cluster 2 has relatively higher Ash content. Cluster 3 is below average (-0.49), so wines in this cluster might have lower Ash content.
+
+**Ash_Alkalinity:**
+Cluster 1 and Cluster 3 have positive values (0.52 and 0.17, respectively), which could indicate higher Ash Alkalinity. Cluster 2 has a negative value (-0.61), so wines in Cluster 2 might be lower in Ash Alkalinity.
+
+**Magnesium:**
+Cluster 1 and Cluster 3 have lower values (-0.07 and -0.49), so Magnesium may not be a key characteristic of these clusters. Cluster 2 shows a higher value (0.57), suggesting Cluster 2 wines have relatively higher Magnesium. 
+
+**Total_Phenols:**
+Cluster 1 and Cluster 3 have negative values, especially Cluster 1 (-0.98), indicating lower Total Phenols in those clusters. Cluster 2 has a high positive value (0.88), meaning this group likely contains wines with higher Total Phenols, which can contribute to body and flavor. 
+
+**Flavanoids:**
+Cluster 1 has the lowest Flavonoid level (-1.21), so wines in this cluster might be less rich in these compounds. Cluster 2 and 3 have the highest Flavonoid level (0.98 and 0.02), often linked to antioxidant properties. 
+
+**Nonflavanoid_Phenols:**
+Cluster 1 has the highest positive value (0.72), indicating more Nonflavanoid Phenols. Cluster 2 and 3 have the lowest values (-0.56 and -0.33), suggesting these phenols are less present in that group.
+
+**Proanthocyanins:**
+Cluster 1 is slightly below average for Proanthocyanins (-0.77) indicating more Nonflavanoid Phenols. Cluster 2 and 3 have the highest (0.57 and 0.05), suggesting wines have relatively higher Proanthocyanins.
+
+**Color_Intensity:**
+Cluster 1 has a higher-than-average color intensity with positive value of (0.93) Cluster 2 has a positive but smaller value (0.17). Cluster 3 has negative (-0.8994), suggesting this cluster has lower Color_Intensity than the dataset average.
+
+**Hue:**
+Cluster 1 has Negative value (-1.1615), indicating that Hue in this cluster is lower than the below average. Cluster 2 and 3 have positive (0.4727 and 0.4), indicating that Hue is above average.
+
+**OD280:**
+Cluster 1 has negative value (-1.2) is much lower than the average in this cluster. Cluster 2 and 3 have positive value (0.7, 0.2) is higher than the above average.
+
+**Proline:**
+Cluster 1 and 3 have negative value (-0.4,-0.7), shows below the average in the cluster. Cluster 2 has positive value (1.1), meaning significantly higher than the average in this cluster.
+
+Calculating the sizes of differnt clusters
+
+```{r}
+k3$size
+```
+
+The number of data points in cluster 1 has (51), it means cluster 1 has 51 observations. The number of data points in cluster 2 has (62), this means cluster 2 has 62 observations. The number of data points in cluster 3 has (65), this means cluster 3 has 65 observations.
+
+```{r}
+k3$cluster[60]
+```
+
+The 60th data point in your dataset has been assigned to Cluster 3.
+
+```{r}
+k3$withinss
+k3$totss
+```
+
+The Within-cluster sum of squares(withinss) measures how spread out the data points are within each cluster. A lower value indicates that the points are closer to the cluster center, meaning a tighter cluster.
+Cluster 1 has 326.3537, this means it has the tightest and cohesive cluster. Cluster 2 has 385.6983, means moderate spread of points within this cluster while cluster 3 has the highest value of 558.6971 indicating that the points in this cluster are more spread out from the center shows is the least cohesive, with points being more dispersed.
+
+Describe your clusters. Provide relevant tables and graphs to support your conclusion.
+
+
+Aggregate means for each variable within each cluster
+
+```{r}
+data <- cbind(wine_clustering, cluster = k3$cluster)
+cluster <- data.frame(data %>% group_by(cluster) %>%
+                        summarise_all(mean))
+round(cluster,2)
+ 
+``` 
+As discussed earlier the optimal number of clusters determind is '3'
+
+Interpretation:
+
+**Cluster - 1** Wines in Cluster 1 have a moderate alcohol level and higher acidity, which makes them taste fresh and lively. They also have fewer phenolic compounds, meaning they might be lighter in flavor. This combination is great for people who enjoy wines that are tart and well-balanced. The information from these average values can help winemakers create wines that match what consumers like and better understand the quality and features of the wines in this group.
+
+**Cluster - 2** Wines in Cluster 2 have slightly higher alcohol content and lower acidity, giving them a richer and fuller flavor. The increased levels of phenolic compounds, including Total Phenols and Flavanoids, contribute to a more complex taste and a deeper color. This combination results in wines that are likely to appeal to those who enjoy a bolder, more robust flavor profile. The insights from these average values can assist winemakers in developing wines that align with consumer preferences for richness and complexity, while also enhancing their understanding of the characteristics and overall quality of wines in this cluster.
+
+**Cluster - 3** Wines in Cluster 3 have the lowest alcohol content and acidity, resulting in a lighter and less vibrant flavor profile. The reduced levels of phenolic compounds indicate that these wines may be less complex and richer in taste. While the Ash Alkalinity and Magnesium levels are moderate, the lower Color Intensity and Proanthocyanins suggest that these wines might appeal to those who prefer a more subtle and delicate experience. The average values provide valuable insights for winemakers, helping them to create wines that cater to consumers looking for lighter, easier-drinking options while also enhancing their understanding of the characteristics and quality of the wines in this cluster.
+
+# DBSCAN Clustering
+
+**Q2-A) Explain how the DBSCAN (Density-Based Spatial Clustering of Applications with Noise) algorithm differs from K-Means clustering, particularly in terms of handling noise and outliers.**
+
+### DBSCAN vs. K-Means (make some changes)
+
+To apply DBSCAN on the wine dataset with k=3
+
+```{r}
+table_data <- data.frame(
+  Feature = c("Clustering Methodology",
+              "Handling Noise and Outliers",
+              "Cluster Shape",
+              "Scalability",
+              "Initialization"),
+  
+  K_Means = c("Partitions the dataset into k clusters by minimizing the sum of squared distances to centroids. Assumes spherical clusters of similar sizes.",
+              "Sensitive to noise and outliers, which can skew centroid positions and cluster assignments. Outliers may be included in clusters, distorting results.",
+              "Tends to produce spherical or circular clusters, which may not represent complex data distributions well.",
+              "Scales well with large datasets due to its computational efficiency, but struggles with noise.",
+              "Requires initial selection of cluster centroids, which can affect results."),
+  
+  DBSCAN = c("Groups closely packed points based on a specified radius (epsilon) and identifies points in low-density regions as noise. Does not require a predefined number of clusters.",
+             "Explicitly identifies and marks noise points that do not belong to any cluster. Effectively handles outliers without influencing clustering results.",
+             "Can detect clusters of arbitrary shapes, making it suitable for datasets with irregular distributions.",
+             "Generally efficient, but performance can degrade on very large datasets because of the density calculations required.",
+             "No need for initialization of clusters; the algorithm dynamically identifies clusters based on density.")
+)
+
+# Create and format the table
+kable(table_data, caption = "Comparison of K-Means and DBSCAN Clustering Algorithms") %>%
+  kable_styling("striped", full_width = F)
+```
+
+# DBSCAN clustering algorithm
+
+**Q2-B) Assume k=3, apply DBSCAN to the wine dataset, and analyze the clusters formed. How do the parameters epsilon and minPts influence the clustering results?**
+
+**Finding the Epsilon Value:** You can determine the optimal epsilon value by analyzing the k-nearest neighbor distance plot.
+
+```{r}
+dbscan::kNNdistplot(wine_clustering, k = 3)
+abline(h = 45, lty = 2)
+```
+
+I created a kNN distance plot to visualize the distances to the k-th nearest neighbors. This plot helps identify a suitable value for epsilon, which is a crucial parameter in the DBSCAN algorithm by setting h = 45. The epsilon parameter specifies how close points must be to each other to be considered part of the same cluster. A smaller epsilon may lead to many small clusters (or noise), while a larger epsilon might merge distinct clusters together.
+
+**DBSCAN**
+
+The dbscan package uses a C++ implementation with k-d trees to speed up calculations when using Euclidean distance, making it much quicker, also includes advanced clustering methods like DBSCAN, HDBSCAN, OPTICS, and OPTICSXi, which add more flexibility for complex clustering needs.
+
+```{r}
+df <- dbscan::dbscan(wine_clustering, eps = 40, minPts = 3) 
+
+#perform clustering
+
+print(df) #print cluster details
+
+plot(df, wine_clustering[,1:2], main = "DBSCAN", frame = FALSE) #plot cluster details
+```
+
+The DBSCAN clustering algorithm to the wine dataset using
+eps = 40 and minPts = 3, a total of 178 data points were analyzed. The results indicated the formation of four clusters, with Cluster 0 consisting of 29 noise points classified as outliers, meaning they did not fit well into any cluster. Cluster 1 contained 15 points, while Cluster 2 emerged as the largest cluster with 111 points. Clusters 3 and 4 included 11 and 12 points, respectively. Despite the identification of these clusters, the results did not provide significant insights or meaningful patterns, suggesting that the chosen parameters might not be optimal for this dataset. 
+
+# fpc package
+
+The fpc package in R also supports DBSCAN clustering. However, unlike the dbscan package, it lacks index support, meaning it doesn’t use faster data structures like k-d trees. It tends to be slower than dbscan, this slower performance fpc has the advantage of supporting custom distance functions through distance matrices.
+
+```{r}
+# install.package("fpc")
+library("dbscan")
+library('factoextra')
+library('fpc')
+
+set.seed(113)
+db <- fpc::dbscan(wine_clustering, eps = 25, MinPts = 5) # DBSCAN using fpc package
+print(db)
+```
+The output shows that the dataset contains a total of 178 points.
+
+**Cluster 0:** 29 points did not meet the density criteria and are therefore classified as noise.
+
+**Cluster 1:** Contains 15 points, with 3 as border points (near the edge of the cluster) and 12 as seed points (core points that have enough neighboring points within the eps distance to form the cluster).
+
+**Cluster 2:** The largest cluster, containing 111 points in total, with 10 border points and 101 seed points.
+
+**Cluster 3:** Includes 11 points, with 1 border point and 10 seed points.
+
+**Cluster 4:** Has a total of 12 points, including 1 border point and 11 seed points.
+
+```{r}
+# Plot DBSCAN results
+plot(db, wine_clustering[,1:2], main = "DBSCAN", frame = FALSE)
+```
+
+
+The colored triangles indicate core points, while the colored circles border points. Noise, or outlier points are also identified as black circles in the graph.
+
+In this DBSCAN clustering output, wines with similar traits, like acidity and flavor, form distinct groups or clusters, each shown in different colors, which makes it easy to spot wines with similar profiles. Core points, displayed as colored triangles, are the most typical wines in each cluster and represent the main traits that define that group. Border points, shown as colored circles, are close to the core of their cluster but are less typical, adding a bit of variety within the group. Finally, noise points, shown as black circles, are outliers—wines that don’t fit into any group, highlighting unique characteristics. This clustering provides a clear view of both the shared profiles among wines and any that stand out as different.
+
+Aggregate means for each variable within each cluster
+
+```{r}
+cluster_data <- cbind(wine_clustering, cluster = db$cluster)
+cluster <- data.frame(cluster_data %>% group_by(cluster) %>%
+                        summarise_all(mean))
+round(cluster,2)
+ 
+``` 
+
+**Cluster - 1:** Wines in Cluster 1 have an average alcohol level of 13.57% and a higher malic acid content of 1.75, suggesting a fresh and lively taste. However, the presence of noise points means this cluster may not accurately represent a distinct group of wines. With a total phenol content of 2.93 and lower flavanoid level of 3.01, these wines could be perceived as lighter in flavor. The variability introduced by noise points reduces the reliability of these averages, making the insights less useful for winemakers aiming to meet consumer preferences for freshness and acidity. This emphasizes the need to filter out noise points for clearer data interpretation.
+
+**Cluster - 2:** Wines in Cluster 2 show a slightly higher average alcohol content of 13.80% and a malic acid level of 2.13. The total phenols are at 2.72, and flavanoids are 2.84, suggesting a richer flavor profile. These characteristics indicate that these wines are likely to be more robust, appealing to those who prefer a fuller taste. The data from this cluster can guide winemakers in producing wines that emphasize complexity and richness, catering to consumers who enjoy bold flavors.
+
+**Cluster - 3:** In Cluster 3, the wines have a lower average alcohol level of 12.67% and a higher malic acid content of 2.55, leading to a lighter flavor profile. The total phenols here are at 2.04, with flavanoids at 1.61, suggesting these wines may be less complex. With moderate ash alkalinity at 20.58 and magnesium at 95.05, these wines are likely suited for those who prefer a more delicate drinking experience. Understanding these characteristics allows winemakers to target consumers looking for lighter, more subtle wines.
+
+**Cluster - 4:** Wines in Cluster 4 have an average alcohol level of 13.85% and lower malic acid at 1.75. This cluster features a higher total phenol content of 2.73 and flavanoids at 2.94, contributing to a more complex flavor profile. The moderate levels of ash alkalinity at 17.62 and magnesium at 104.64 suggest a balanced structure. These wines are likely to attract consumers seeking a richer experience. The information from this cluster can help winemakers tailor their products to meet the demands for both flavor depth and balance.
+
+**Cluster - 5: Wines in Cluster 5 exhibit an average alcohol level of 12.92% and malic acid at 2.54, resulting in a slightly acidic taste. The total phenols in this group are at 2.16 with flavanoids at 1.70, indicating a lighter flavor profile. The lower color intensity (5.61) and moderate proanthocyanins (1.51) suggest these wines might appeal to those who enjoy a more subtle and approachable option. Insights from this cluster can guide winemakers in creating wines that cater to consumers who prefer easier-drinking styles with a touch of elegance.
+
+## Compare K-Means and DBSCAN
+
+K-Means and DBSCAN are both clustering methods, but they operate differently and have their own advantages. With K-Means, I need to specify the number of clusters beforehand, and it focuses on dividing the data into these groups based on how far the points are from the cluster centers. This approach is easy for me to understand and provides clear results, making it ideal for datasets where the number of clusters is known. For instance, in my dataset, K-Means identified three distinct clusters, offering valuable insights into the characteristics of the wines.
+
+In contrast, DBSCAN does not require me to define the number of clusters in advance. Instead, it groups points that are close together while labeling those that are far away as noise. This flexibility can help discover clusters of various shapes and sizes, but it can also lead to less clear results. In my case, DBSCAN had difficulty providing meaningful clusters, resulting in a mixture of border points and noise, lacking the clarity I observed with K-Means. Overall, K-Means seems to be more straightforward and effective for my dataset, while DBSCAN is more suited for complex data distributions.
+
+**Q3) Explain pros and cons of each of these two methods based on the outputs observed in the previous questions.**
+
+DBSCAN and K-Means are two widely used clustering algorithms in machine learning, each with its unique characteristics. DBSCAN is a density-based clustering algorithm that can identify clusters of arbitrary shapes, while K-Means is a centroid-based algorithm that assumes clusters are spherical. One key difference is that DBSCAN does not require the number of clusters to be specified in advance, making it more flexible, whereas K-Means necessitates knowing the number of clusters beforehand. Additionally, DBSCAN is less sensitive to initialization compared to K-Means.
+Both DBSCAN and K-Means have their advantages and limitations. K-Means is efficient and works well with well-separated clusters, but its requirement for predetermined clusters can be challenging in real-world scenarios. On the other hand, DBSCAN is more adaptable and effectively manages noise and outliers, although it may struggle when the density of data points varies significantly.
+
+### K-means Advantage
+
+K-Means has several advantages that make it a popular choice for clustering tasks. One of its key strengths is its ease of implementation; the algorithm is straightforward to understand and computationally efficient, particularly for smaller datasets, which allows for quick performance. K-Means excels when clusters are spherical and well-separated, providing clear boundaries between them. Additionally, the algorithm is highly scalable, enabling it to handle large datasets effectively, making it suitable for applications where speed is essential. Finally, K-Means is deterministic when the initial centroids are selected consistently; in such cases, it will produce the same clustering results every time, adding a level of reliability to its outcomes.
+
+### K-means Disadvantage
+
+K-Means has several notable disadvantages that can limit its effectiveness in certain situations. Firstly, it requires the user to define the number of clusters (kk) in advance, which can be challenging when there is little prior knowledge about the data. Additionally, K-Means is sensitive to the initial placement of centroids; different starting points can yield different clustering results, potentially leading to inconsistencies. The algorithm also assumes that clusters are spherical in shape, making it less suitable for datasets with non-globular clusters or where clusters vary significantly in size and density. Furthermore, K-Means is sensitive to outliers, as they can distort the positions of the centroids, resulting in inaccurate cluster assignments and adversely affecting the overall clustering performance.
+
+### DBSCAN Advantage:
+
+DBSCAN offers several advantages that make it a powerful clustering algorithm. First, it does not require prior specification of the number of clusters, allowing for flexibility in identifying clusters. Additionally, DBSCAN excels at recognizing clusters of arbitrary shapes, effectively categorizing clusters even when they are surrounded by noise or other clusters. Its ability to distinguish between core points and noise leads to robust clustering results, as evidenced by the 29 points labeled as noise in our output, demonstrating its effectiveness in handling outliers. Moreover, the algorithm requires only two parameters—eps and minPts—which can be easily set based on domain knowledge, simplifying the analysis of complex datasets. Lastly, DBSCAN is insensitive to the order of data points, ensuring that the clustering results remain reliable regardless of the input sequence.
+
+### DBSCAN Disadvantage:
+
+DBSCAN has several disadvantages that can impact its effectiveness. One major drawback is its non-deterministic nature; the classification of border points can vary based on the ordering of the data points, which may result in inconsistencies in cluster assignments, as seen with the 3 border points in Cluster 1 and 1 in Cluster 2. Additionally, while DBSCAN requires fewer parameters, the selection of eps and minPts is critical. Poor choices in these parameters can lead to unsatisfactory clustering results. Furthermore, DBSCAN may struggle with datasets that contain clusters of varying densities, as it can inadvertently merge different clusters into a single one, complicating the analysis and interpretation of the data.

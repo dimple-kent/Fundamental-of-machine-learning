@@ -1,0 +1,83 @@
+---
+title: "Iris flower"
+author: "FNU Dimple"
+date: "2025-03-11"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+Download the necessary packages
+```{r}
+#install.packages("caret")
+#install.packages("e1071")  
+```
+Load the libraries
+```{r}
+library(caret)
+library(e1071)
+```
+Load the data
+```{r}
+data(iris)
+# View(iris)
+#head(iris)
+#str(iris)
+#summary(iris)
+```
+Train and test
+```{r}
+set.seed(123)
+trainIndex <- createDataPartition(iris$Species, p=0.8, list = FALSE)
+trainData <- iris[trainIndex, ]
+testData <- iris[-trainIndex]
+```
+Check the dimension of each dataset
+```{r}
+# Check the trainIndex and sizes
+trainIndex <- createDataPartition(iris$Species, p = 0.8, list = FALSE)
+
+trainData <- iris[trainIndex, ]
+testData <- iris[-trainIndex, ]
+
+# Check the size of trainData and testData
+print(nrow(trainData))  # Number of rows in trainData
+print(nrow(testData))   # Number of rows in testData
+View(trainData)
+View(testData)
+```
+Train the model
+```{r}
+svm_model <- svm(Species ~ ., data=trainData)
+#Check the model summary
+summary(svm_model)
+```
+Setosa se 7 support vectors use hue.
+Versicolor se 19 support vectors use hue.
+Virginica se 18 support vectors use hue.
+***Model prediction***
+```{r}
+# Test dataset par prediction
+predictions <- predict(svm_model, testData)
+
+# Confusion Matrix for Accuracy Check
+confusionMatrix(predictions, testData$Species)
+```
+Evaluate the model performance
+```{r}
+# Accuracy Score
+accuracy <- mean(predictions == testData$Species)
+print(accuracy)
+
+```
+
+```{r}
+library(ggplot2)
+
+ggplot(iris, aes(x = Petal.Length, y = Petal.Width, color = Species)) +
+  geom_point() +
+  labs(title = "SVM Decision Boundary")
+
+```
+

@@ -1,0 +1,194 @@
+---
+title: "FMl_4 Assignment"
+author: "FNU Dimple"
+date: "2024-10-11"
+output:
+  pdf_document: default
+  html_document:
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+Heart_disease.CSV dataset contains medical information used for predicting heart disease. It
+includes various attributes such as age, sex, chest pain type, blood pressure, cholesterol levels,
+fasting blood sugar, resting ECG results, MAX_HeartRate, and exercise. Our objective is to predict
+whether a person experiencing chest pain will develop heart disease or not. To achieve this, you
+will create a dummy variable called "Target" that will be "Yes" if the "MAX_HeartRate" exceeds
+170 and "No" if it is 170 or below. Additionally, you will create another dummy variable named
+"BP_New," which will be "Yes" if the blood pressure is above 120 and "No" if it is 120 or below.
+
+# firstly load relevant libraries: caret, e1071, dplyr, tinytex.
+
+```{r}
+library(caret, warn.conflicts = FALSE)
+library(e1071, warn.conflicts = FALSE)
+library(dplyr, warn.conflicts = FALSE)
+library(tinytex, warn.conflicts = FALSE)
+```
+
+# Read the csv file (update the path to csv file)
+
+```{r}
+library(readr, warn.conflicts = FALSE)
+Heart_disease <- read_csv("~/Documents/Heart_disease.csv")
+dim(Heart_disease)
+#summary(Heart_disease)
+```
+
+# Creating a dummy variable called 'Target'and 'BP_New'
+```{r}
+# Create Target variable based on MAX_HeartRate > 170
+Heart_disease$Target <- ifelse(Heart_disease$MAX_HeartRate > 170, "Yes", "No")
+```
+
+```{r}
+# Create BP_New variable based on Blood_Pressure > 120
+Heart_disease$BP_New <- ifelse(Heart_disease$Blood_Pressure > 120, "Yes", "No")
+```
+
+ 
+# Q1: Prediction based on initial information
+
+Using the information in this dataset, if a person with chest pain presents
+without any further information, what prediction should we make regarding heart disease (Yes or no?) Why?
+
+```{r}
+# Calculate the distribution of the Target variable
+Target_table <- table(Heart_disease$Target)
+Target_table
+Probality_Yes <- Target_table["Yes"]/sum(Target_table)
+
+Probability_No <- Target_table["No"]/sum(Target_table)
+```
+
+```{r}
+# Display probabilities
+Probality_Yes
+Probability_No
+```
+The Target_table, the dataset includes 58 individuals with a MAX_HeartRate greater than 170, while 245 individuals have a MAX_HeartRate of 170 or below. This indicates a significant difference in the heart rate distribution among the individuals. Additionally, based on the probability distribution, approximately 81% of the cases are classified as "No." Therefore, for a new person experiencing chest pain, and lacking any further information, the most likely prediction would be "No."
+The higher probability of “No” indicates that, it’s more common for patients with chest pain
+to have a MAX_HeartRate of 170 or below.
+They are less likely to develop heart
+disease.Hence, if we are have to make a decision based on probability, it would be more
+reasonable to predict “No”.
+
+# Q2: Analysis of the First 30 Records
+
+Select the first 30 records in the dataset
+and focus on the "Target" response variable and the two predictors: blood pressure and chest pain type. 
+calculating the exact Bayes conditional probabilities of the "Target
+
+```{r}
+# Select first 30 records with dependent and independent variable
+Heart_disease30 <- Heart_disease[1:30, c("Target", "BP_New", "chest_pain_type")]
+head(Heart_disease30)
+```
+
+***Create a pivot table*** 
+
+That examines 'Heart_disease' as a function of these two predictors for these 30 records, incorporating all three variables as rows and columns.
+
+```{r}
+dt1 <- ftable(Heart_disease30)
+dt2 <- ftable(Heart_disease30[,-1])
+
+# Print table only for conditions
+dt1
+dt2
+```
+
+***a. Compute Bayes Conditional Probabilities***
+
+Compute the exact Bayes conditional
+probabilities of the "Target (Target=yes)" variable given the four possible
+combinations of the predictors.
+
+```{r}
+# It calculates of Yes (Dependent Variable)/(Yes+No) independent variables
+p1 <- dt1[3, 1] / dt2[1, 1]  # Target = yes, BP_New = No & chest_pain_type = 0
+p2 <- dt1[4, 1] / dt2[2, 1]  # Target = yes, BP_New = Yes & chest_pain_type = 0
+p3 <- dt1[3, 2] / dt2[1, 2]  # Target = yes, BP_New = No & chest_pain_type = 1
+p4 <- dt1[4, 2] / dt2[2, 2]  # Target = yes, BP_New = Yes & chest_pain_type = 1
+
+# Print the conditional probabilities
+print(c(p1,p2,p3,p4))
+```
+
+***b.Classification of Accidents***
+
+Classify the 30 records using these probablities with a cutoff of 0.5
+
+```{r}
+Probability_Target <- rep(0, 30)
+for (i in 1:30) {
+  if (Heart_disease30$BP_New[i] == "Yes" && Heart_disease30$chest_pain_type[i] == 0) 
+    {Probability_Target[i] = p2}
+    
+    else if (Heart_disease30$BP_New[i] == "No" && Heart_disease30$chest_pain_type[i] == 1)
+      {Probability_Target = p3}
+     
+   else if (Heart_disease30$BP_New[i] == "Yes" && Heart_disease30$chest_pain_type[i] == 1) 
+    {Probability_Target = p4}
+    
+   else Probability_Target[i] = 0
+}
+
+# Add the predicted probabilities to the dataset
+Heart_disease30$Probability_Target <- Probability_Target
+
+# Classify based on a cutoff of 0.5
+Heart_disease30$Pred_Probability <- ifelse(Heart_disease30$Probability_Target > 0.5, "Yes", "No")
+Heart_disease30$Pred_Probability
+# Heart_disease30
+```
+
+***c.Manual Calculation of Naive Bayes Probability:*** 
+
+```{r}
+#Manual Calculation of Naive Bayes Probability: Manually compute the naive Bayes conditional probability of an injury given that "BP_New" is "Yes" and "chest_pain_type" is 1.
+
+
+#P(Target∣BP_New=Yes,chest_pain_type=1)=
+#numerator : P(BP_New=Yes∣Target)×P(chest_pain_type=1∣Target)×P(Target). This is nothing but p4 which we calculated earlier
+#denominator : P(BP_New=Yes)×P(chest_pain_type=1).
+
+
+Probability <- p4/sum(p4,dt1[2,2]/dt2[2,2])
+Probability
+```
+Thus, the naive bias probability is 0.3846 i.e 38.46%
+
+# Q3: Full Dataset Analysis
+```{r}
+set.seed(123)
+train_index <- sample(row.names(Heart_disease), 0.6*dim(Heart_disease)[1])
+valid_index<- setdiff(row.names(Heart_disease), train_index)
+train_df<- Heart_disease[train_index,]
+Valid_df<- Heart_disease[valid_index,]
+  
+train_norm_df <- train_df[,-8] 
+valid_norm_df <- Valid_df[,-8]
+nb <- naiveBayes(Target ~chest_pain_type + BP_New, data = train_df)
+nb
+
+train_pred <- predict(nb, new = train_norm_df)
+# As train.pred has 2 factors , we need to convert train.df$Target into factors too while creating confusion matrix
+
+library(gmodels)
+confusion_Matrix <- confusionMatrix(as.factor(train_df$Target), train_pred, positive = "Yes")
+confusion_Matrix
+
+```
+
+The confusion matrix shows that the model did not correctly predict any true positives (TP), meaning it failed to identify anyone who actually had heart disease (marked as "Yes"). It made 32 mistakes by saying "No" for people who should have been classified as "Yes" (these are called false negatives or FN). However, the model correctly identified 149 people as not having heart disease (true negatives or TN) and did not mistakenly label anyone as having it when they didn’t (no false positives or FP). With an accuracy of 82.32%, the model correctly predicted whether someone had heart disease ("Yes") or not ("No") for 82.32% of the records in the training dataset. This means the model is good at saying "No," but it struggles to identify people who are at risk for heart disease. There is room for improvement to help the model better recognize those at risk.
+
+
+
+
+
+
+
+

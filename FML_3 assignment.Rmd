@@ -1,0 +1,183 @@
+---
+title: "FML_3"
+author: "FNU Dimple"
+date: "2024-09-24"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+# Load the library
+```{r}
+library(class)
+library(caret)
+library(tinytex)
+library(e1071)
+library(readr)
+```
+
+# Read the csv file (Update the path to your CSV file)
+```{r}
+vehicles_data<- read.csv("~/Downloads/Vehicles_Sales-2.csv")
+summary(vehicles_data)
+dim(vehicles_data)
+```
+
+# Step 2: Data preparation 
+```{r}
+#Drop the YEAR_ID and PRODUCTLINE variables 
+vehicles_data<-vehicles_data[,-c(9,10)]
+```
+Transforming the categorical variables into dummy variables. Transformed categorical variables into dummy variables to fit the requirements of the k-NN algorithm.
+```{r}
+# Only DEALSIZE needs to be converted to factor
+vehicles_data$DEALSIZE <-as.factor(vehicles_data$DEALSIZE)
+
+#now,convert DEALSIZE to dummy variables
+groups<-dummyVars(~.,data = vehicles_data)
+
+#Create Dummy variable.names
+vehicles_data<-as.data.frame(predict(groups,vehicles_data))
+```
+# Question: 1
+Partition the data into Training (50%), Validation (30%), and Testing (20%) sets.
+```{r}
+set.seed(123)  #set seed for reproducibilty
+
+#first split: 50% training, 50%temp(remaining data)
+trainIndex <- createDataPartition(vehicles_data$STATUS, p =0.5, list = FALSE)
+train.df <- vehicles_data[trainIndex, ]
+# create a temporary set with the remaining data(50%)
+temp.df <- vehicles_data[-trainIndex, ]
+# From the remaining data create validation 
+#Second split: 60% validation, 40% test from the remaining data (30% validation, 20% test overall)
+validIndex <- createDataPartition(temp.df$STATUS, p= 0.6, list = FALSE)
+valid.df <- temp.df[validIndex, ] #validation set(30%)
+test.df <- temp.df[-validIndex, ] # test set(20%)
+```
+
+In the first step 50% of the data is randomly selected to be used as the training set the remaining 50% is kept as a temporary set.
+In the second step, the temporary set is split again, with 60% of it going into the validation set which is 30% of the total data. The remaining 40% becomes the test set which is 20% of the total data.
+
+# Now, let us normalize data.
+
+***Note that STATUS (response) is the 6th variable***
+```{r}
+# Exclude the target variable (STATUS) from normalization
+train.norm.df <- train.df[,-6]     #Normalize predictors only
+valid.norm.df <- valid.df[,-6]
+test.norm.df <- test.df[,-6]
+
+# Compute normalize the training data
+norm.values <- preProcess(train.df[, -6], method=c("center", "scale"))
+train.norm.df <- predict(norm.values, train.df[, -6])  
+valid.norm.df <- predict(norm.values, valid.df[, -6])
+test.norm.df <- predict(norm.values, test.df[, -6])
+```
+
+Normalization is a way to adjust your data so that all the features are on a similar scale, excluding the status variable and computes the normalization value based on the training data and test sets. This is done using the preProcess() function to calculate how to center and scale the data. The predict function then applies this normalization to each dataset.
+
+# Add STATUS back to the normalized data
+```{r}
+train.norm.df$STATUS <- train.df$STATUS
+valid.norm.df$STATUS <- valid.df$STATUS
+test.norm.df$STATUS <- test.df$STATUS
+```
+
+# Question: 2
+# Perform K-NN classification for the given Vehicle 
+```{r}
+# Given vehicle details (as provided in the prompt)
+## We have converted all categorical variables to dummy variables
+new_vehicle <- data.frame(
+  ORDERNUMBER=10322,
+QUANTITYORDERED=50,
+PRICEEACH=100,
+ORDERLINENUMBER=6,
+SALES=12536.5,
+QTR_ID=4,
+MONTH_ID=11,
+MSRP=127,
+DEALSIZE.Large=1,
+DEALSIZE.Small=0,
+DEALSIZE.Medium=0
+)
+
+# Normalize the new vehicle data
+new_vehicle.norm <- predict(norm.values, new_vehicle)
+
+### Now, let us predict using K-NN
+#K-NN classification(k=1)
+knn_pred <- knn(train = train.df[,-6],
+                test = new_vehicle.norm, 
+                cl=train.df$STATUS, k=1)
+
+# output the prediction 
+knn_pred
+
+
+```
+
+
+k-NN classification to predict the status (Shipped or Cancelled) of a vehicle order and determined the optimal k value by testing different options.
+
+```{r}
+# Find the optimal k value using validation data
+
+# Extract feature and target for training and validation 
+A_train <- train.df[,-6]
+B_train <- train.df$STATUS
+
+A_valid <- valid.df[,-6]
+B_valid <- valid.df$STATUS
+
+# Finding the best K value
+accuracy.df <- data.frame(k = seq(1, 15, 1), overallaccuracy = rep(0, 15))
+# Loop to find the best k from 1 to 15
+for (i in 1:15) { 
+ knn_pred <- class::knn(train = A_train, test = A_valid, cl = B_train, k = i)
+# Create confusion matrix and calculate accuracy
+cm <- confusionMatrix(knn_pred, as.factor(B_valid))
+  
+  # Store the overall accuracy
+  accuracy.df$overallaccuracy[i] <- cm$overall['Accuracy']
+}
+
+# Find the best k value (the one with the highest accuracy)
+  best_k <-accuracy.df[which.max(accuracy.df$overallaccuracy), ]
+  
+#print the best k value and its corresponding accuracy
+  best_k
+```
+***k value of 5***
+the model uses the 5 closest data points to predict whether an order is "Shipped" (1) or "Cancelled" (0).
+
+```{r}
+# highest accuracy
+accuracy.df[which.max(accuracy.df$overallaccuracy),]
+print(paste("The highest accuracy is:", max(accuracy.df$overallaccuracy)))
+```
+
+This high accuracy suggests that the model is performing very well in making accurate predictions. The accuracy of 0.9788294 means that the model is making correct predictions 97.88% of the time, model is correctly predicting and high level of accuracy shows that the model is reliable and effective in predicting outcomes
+
+```{r}
+# Plot the accuracy vs. k value
+plot(accuracy.df$k, accuracy.df$overallaccuracy, type = "b",
+     xlab = "k value", ylab = "accuracy",
+     main = "Accuracy vs k value")
+```
+
+
+***Final insights***
+
+Firstly, loading the necessary libraries and reading ths CSV file containing vehicles sales data using the k-Nearest Neighbors (k-NN) algorithm for classification.The dataset was cleaned by removing unnecessary variables (YEAR_ID and PRODUCTLINE) and transforming categorical data into dummy variables. 
+
+The data was then split into training, validation, and testing sets to ensure effective model evaluation.
+
+Normalization was applied to standardize the feature scales, which is crucial for distance-based algorithms like k-NN.  It calculates the normalization values based on the training data and test sets. After identifying the optimal k value, the model demonstrated a high accuracy of approximately 97.88%, indicating its effectiveness in predicting whether an order would be "Shipped" or "Cancelled."
+
+The plotted inclusion of visualizations also enhances the presentation of findings, making it easier to understand how the model's accuracy varies with different k values
+
+
+
